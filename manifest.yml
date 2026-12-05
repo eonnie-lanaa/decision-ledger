@@ -1,0 +1,161 @@
+# Decision Ledger — Forge app for Codegeist 2026
+# Category: Apps for Software Teams
+# Bonus shots: Best Teamwork Graph integration + Best Agents (Rovo)
+#
+# Decisions are first-class objects: title, rationale, alternatives, outcome,
+# owner, status, linked Jira issues + Confluence pages, and a review cadence.
+# The app writes every decision into the Teamwork Graph (graph:connector) and
+# ships a Rovo agent that answers "why did we decide X?" with citations.
+#
+# NO external egress. NO Forge LLM. All data lives in Forge storage + the
+# Teamwork Graph. Scopes are minimal on purpose: the install link is the
+# whole ballgame, so nothing here needs a scope the judges' admin would balk at.
+#
+# NOTE: app.id is a placeholder. `forge register` (after `forge login` with
+# Farhan's Atlassian API token) writes the real id here.
+
+modules:
+  jira:issuePanel:
+    - key: decision-ledger-panel
+      resource: issue-panel
+      resolver:
+        function: resolver
+      render: native
+      title: Decision Ledger
+      icon: resource:ledger-icons;light.svg
+  jira:projectPage:
+    - key: decision-ledger-project
+      resource: project-page
+      resolver:
+        function: resolver
+      render: native
+      title: Decision Ledger
+  macro:
+    - key: decision-ledger-macro
+      resource: macro
+      resolver:
+        function: resolver
+      render: native
+      title: Decision Ledger card
+      description: Shows the decisions recorded for this Confluence page, live from
+        the Decision Ledger.
+      icon: resource:ledger-icons;light.svg
+  rovo:agent:
+    - key: decision-ledger-agent
+      name: Decision Ledger
+      description: Answers why your team decided something, with citations to the Jira
+        issues and Confluence pages behind each decision.
+      prompt: resource:agent-prompt;prompt.md
+      conversationStarters:
+        - Why did we decide to use Postgres?
+        - What decisions affect this epic?
+        - Which decisions are due for review?
+      actions:
+        - find-decisions
+        - why-decision
+        - decisions-due-review
+  action:
+    - key: find-decisions
+      name: Find decisions
+      function: findDecisions
+      actionVerb: GET
+      description: |
+        Searches the Decision Ledger for decisions matching a topic, keyword, or work item key.
+        Use it for "what did we decide about X" or "which decisions mention Y".
+        Returns matching decisions with title, status, owner, linked Jira issues and Confluence pages.
+      inputs:
+        query:
+          title: Topic or keyword
+          type: string
+          required: true
+          description: A topic, keyword, or Jira work item key to search decisions for.
+    - key: why-decision
+      name: Explain one decision
+      function: whyDecision
+      actionVerb: GET
+      description: |
+        Returns the full record for one decision: what was decided, why, alternatives considered,
+        outcome, owner, status, and links to the Jira issues and Confluence pages behind it.
+        Use it for "why did we decide X".
+      inputs:
+        decisionId:
+          title: Decision
+          type: string
+          required: false
+          description: The decision id, or part of its title. Leave empty to use a
+            decision linked to the work item on screen.
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: A Jira work item key such as PROJ-12. Leave empty to use the work
+            item on screen.
+    - key: decisions-due-review
+      name: Decisions due for review
+      function: decisionsDueReview
+      actionVerb: GET
+      description: |
+        Lists decisions whose outcome review is due or overdue (no review 30 days after the
+        decision, overdue after 90 days). Use it for "which decisions need revisiting".
+  graph:connector:
+    - key: decision-ledger-connector
+      name: Decision Ledger
+      icons:
+        light: resource:ledger-icons;light.svg
+        dark: resource:ledger-icons;dark.svg
+      objectTypes:
+        - atlassian:document
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: mirror
+        supportsIncrementalSync: true
+      datasource:
+        onConnectionChange:
+          function: onConnectionChange
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: findDecisions
+      handler: index.findDecisions
+    - key: whyDecision
+      handler: index.whyDecision
+    - key: decisionsDueReview
+      handler: index.decisionsDueReview
+    - key: onConnectionChange
+      handler: index.onConnectionChange
+resources:
+  - key: issue-panel
+    path: src/frontend/issue-panel.jsx
+  - key: project-page
+    path: src/frontend/project-page.jsx
+  - key: macro
+    path: src/frontend/macro.jsx
+  - key: agent-prompt
+    path: prompts
+  - key: ledger-icons
+    path: static/icons
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - read:confluence-content.all
+    - read:confluence-props
+    - write:confluence-props
+    # Round 11: the v1 content-property endpoints are removed (HTTP 410),
+    # so the page-properties store moved to the Confluence REST API v2
+    # page-properties endpoints, which need these granular scopes.
+    - read:page:confluence
+    - write:page:confluence
+    - storage:app
+    - read:graph:issue:jira
+    - read:graph:issue-status:jira
+    - read:graph:issue-comment:jira
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
+app:
+  runtime:
+    name: nodejs24.x
+  id: ari:cloud:ecosystem::app/ceda16e8-8ab7-495c-b353-0f0c6121e550
