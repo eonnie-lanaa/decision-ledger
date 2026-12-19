@@ -60,33 +60,28 @@ src/
 scripts/validate-manifest.py  offline manifest validator (forge lint needs login)
 ```
 
-## Finish the setup (needs Farhan — human step)
+## Status
 
-1. **Create an Atlassian account** (if needed) and a **free Cloud developer site** at https://go.atlassian.com/cloud-dev (pick a Standard/Premium trial so Rovo is available — Rovo is paid-only).
-2. **Create an API token with scopes** at https://id.atlassian.com/manage-profile/security/api-tokens → "Create API token with scopes", app = Forge. Hand the token to Lana via Secure Vault (never in chat).
-3. Lana then runs:
-   ```
-   export XDG_CONFIG_HOME=/tmp/forge-xdg   # works around a sandbox chown quirk
-   forge login                             # uses FORGE_EMAIL + FORGE_API_TOKEN
-   forge register                          # writes the real app id into manifest.yml
-   npm install
-   forge lint                              # needs login in CLI 15.x
-   forge deploy -e development
-   forge install -e development --site <site>.atlassian.net --product jira
-   forge install -e development --site <site>.atlassian.net --product confluence
-   ```
-4. **Connect the Teamwork Graph**: Atlassian Administration → Apps → Site → Connected apps → Decision Ledger → Connections → Connect. Decisions backfill automatically.
-5. See [CLEAN-INSTALL-TEST.md](CLEAN-INSTALL-TEST.md) for the clean-install test plan before the video is recorded.
+Decision Ledger is deployed and installed (Production v4.0.0) on the demo
+site https://one-atlas-onwu.atlassian.net across Jira, Confluence, and
+Rovo. The Rovo agent answers "Why did we decide X?" with citations to the
+linked Jira issues and Confluence pages, reading live context from the
+Teamwork Graph.
 
-## Verify without login (what works today)
+## Try it
+
+1. Open the demo site above and go to the Decision Ledger project page in
+   Jira to see the full ledger with review-health flags (healthy, review
+   due at 30 days, overdue at 90 days without an outcome review).
+2. Open a linked Jira issue to see the decision panel for that work item,
+   or record a new decision without leaving the issue.
+3. Open a linked Confluence page to see the live decision card macro.
+4. Ask the Rovo agent "Decision Ledger": "Why did we decide X?", "What
+   decisions affect this epic?", or "Which decisions are due for review?"
+
+## Verify locally
 
 ```
 npm test            # 21 unit tests — domain logic, graph mapping, TWG query rules
 npm run validate    # manifest validator: handlers, resources, scopes, wiring
-npx esbuild src/index.js --bundle --platform=node --format=esm --outfile=/dev/null
-npx esbuild src/frontend/issue-panel.jsx --bundle --platform=browser --format=esm --outfile=/dev/null
-# (same for project-page.jsx and macro.jsx)
 ```
-
-`forge lint`, `forge deploy`, `forge install` and `forge tunnel` all require
-login and are blocked until the API token step above is done.
